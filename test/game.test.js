@@ -53,7 +53,7 @@ function setup(initialBoard = rules.initialBoard, storage = new Map()) {
     'historyPanel', 'historyButton', 'historyRecord', 'historyOutcome',
     'historyPercentage', 'startBtn', 'continueBtn', 'newGameBtn', 'rematchBtn', 'menuBtn',
     'whiteScore', 'blackScore', 'whiteCaptured', 'blackCaptured', 'gameTitle',
-    'gameHeader', 'gameContent', 'markStatus'
+    'gameHeader', 'gameContent', 'markStatus', 'matchMeta'
   ];
   const elements = Object.fromEntries(ids.map(id => [id, element()]));
   // Match hidden state of these on real page.
@@ -101,7 +101,15 @@ function setup(initialBoard = rules.initialBoard, storage = new Map()) {
       botCalls.push({ board, legalMoves, difficulty });
       return legalMoves[0];
     } },
-    CheckersDB: { recordGameResult(_player, won) { results.push(won); return Promise.resolve(); } }
+    CheckersDB: {
+  createGameSession(options = {}) {
+    return { gameId: 'test-game', ...options };
+  },
+  saveGameSession(session) { return Promise.resolve(session); },
+  getGameSession() { return Promise.resolve(null); },
+  recordMove(move) { return Promise.resolve(move); },
+  recordGameResult(_player, won) { results.push(won); return Promise.resolve(); }
+}
   };
   const context = {
     window, document, location,
@@ -176,7 +184,7 @@ test('starts an easy bot game and uses easy difficulty for the bot turn', () => 
   app.modes[1].click();
   app.elements.startBtn.click();
   assert.equal(app.elements.gameScreen.classList.contains('hidden'), false);
-  assert.equal(app.elements.opponent.value, 'bot');
+  assert.equal(app.elements.matchMeta.textContent.includes('Computer'), true);
   assert.equal(app.elements.turnIndicator.innerHTML.includes('White to move'), true);
   assert.equal(app.elements.board.children.length, 64);
   app.square(5, 0).click();
@@ -192,7 +200,7 @@ test('starts a friend game and gives Black the next turn without a bot', () => {
   const app = setup();
   app.elements.startBtn.click();
   assert.equal(app.elements.gameScreen.classList.contains('hidden'), false);
-  assert.equal(app.elements.opponent.value, 'friend');
+  assert.equal(app.elements.matchMeta.textContent.includes('Pass & Play'), true);
   assert.equal(app.elements.board.children.length, 64);
   app.square(5, 0).click();
   app.square(4, 1).click();
@@ -215,7 +223,7 @@ test('continue restores the board, turn, opponent, and move history after reload
   assert.equal(resumed.elements.continueBtn.disabled, false);
   resumed.elements.continueBtn.click();
   assert.equal(resumed.elements.gameScreen.classList.contains('hidden'), false);
-  assert.equal(resumed.elements.opponent.value, 'bot');
+ assert.equal(resumed.elements.matchMeta.textContent.includes('Computer'), true);
   assert.equal(resumed.elements.turnIndicator.innerHTML.includes('Black to move'), true);
   assert.equal(resumed.square(4, 1).attributes['aria-label'].startsWith('b4, White piece'), true);
   assert.equal(resumed.elements.log.children.length, 1);
@@ -295,7 +303,7 @@ test('red marks survive moves and Continue, then clear for a new game', () => {
   const resumed = setup(rules.initialBoard, storage);
   resumed.elements.continueBtn.click();
   assert.equal(resumed.square(4, 1).classList.contains('marked'), true);
-  resumed.elements.newGameBtn.click();
+ resumed.elements.rematchBtn.click();
   assert.equal(resumed.square(4, 1).classList.contains('marked'), false);
 });
 
@@ -340,7 +348,7 @@ test('separate scores show pieces captured by White and Black through Continue',
   resumed.elements.continueBtn.click();
   assert.equal(resumed.elements.whiteScore.textContent, '1');
   assert.equal(resumed.elements.blackScore.textContent, '0');
-  resumed.elements.newGameBtn.click();
+resumed.elements.rematchBtn.click();
   assert.equal(resumed.elements.whiteCaptured.classList.contains('hidden'), true);
   assert.equal(resumed.elements.whiteScore.textContent, '0');
 });
